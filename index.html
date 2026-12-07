@@ -1105,6 +1105,7 @@ body { background: #2c3e50; color: black; position: fixed; width: 100%; height: 
 <div class="header">
 <h1>⚪🟡🔴 Biljartclub Sport & Vermaak 2.0</h1>
 <div class="header-buttons">
+<button class="download-btn" onclick="location.href='startscherm.html'">🏠 Startscherm</button>
 <button class="download-btn" onclick="checkAdminPassword()">⚙️ Beheer</button>
 </div>
 </div>
@@ -3182,6 +3183,10 @@ setInterval(verwerkWachtrij, 30000);
 window.addEventListener('online', verwerkWachtrij);
 setInterval(function() { if (state.currentPage === 1) { vernieuwPlanner(true); } }, 30000);
 }
+// Rechtstreeks naar de rangschikking vanaf het startscherm (index.html#rangschikking)
+window.addEventListener('load', function() {
+    if (location.hash === '#rangschikking' && typeof showPage === 'function') { showPage(9); }
+});
 </script>
 <script src="stats.js"></script>
 </body>
