@@ -124,7 +124,7 @@ function tekenRangschikking(rang, melding) {
         let html = `
             <div class="excel-macro-klassement" style="font-family: 'Calibri', Arial, sans-serif;">
                 <!-- TITEL RIJ (RIJ 1) - LICHTBLAUW ACHTERGROND, RODE TEKST -->
-                <table style="width: ${totaleKolommen * 40 + 100}px; border-collapse: collapse; margin-bottom: 20px;">
+                <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
                     <tr>
                         <td colspan="${totaleKolommen}" 
                             style="height: 37.5px; background: #4472c4; color: #ffe599; font-family: 'Comic Sans MS'; 
@@ -136,7 +136,7 @@ function tekenRangschikking(rang, melding) {
                 
                 <!-- HOOFDTABEL -->
                 <div style="overflow-x: auto; border: 1px solid #000000;">
-                    <table style="border-collapse: collapse; min-width: ${totaleKolommen * 40}px;">
+                    <table style="border-collapse: collapse; width: 100%; min-width: ${totaleKolommen * 40}px;">
                         <!-- KOPTEKST 2 RIJEN -->
                         <thead>
                             <!-- RIJ 2: Naam + Speeldagnummers -->
