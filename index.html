@@ -1549,6 +1549,7 @@ function leesVerbinding() {
         sleutel: localStorage.getItem('plannerSleutel') || ''
     };
 }
+window.leesVerbinding = leesVerbinding;   // ook nodig in stats.js (rangschikking en statistieken ophalen)
 
 function toonVerbindingStatus(tekst, kleur) {
     const el = document.getElementById('verbindingStatus');
@@ -2813,7 +2814,7 @@ window.showPage = function(pageNum) {
         if(d){
             const dagen=state.speeldagen.filter(s=>s.seizoenId===state.actiefSeizoenId).sort((a,b)=>a.displayDatum.localeCompare(b.displayDatum));
             if(!dagen.length){
-                d.innerHTML='<option value="">Geen speeldagen - maak eerst een seizoen en speeldagen aan</option>';
+                d.innerHTML='<option value="">Geen speeldagen - ververs eerst de gegevens uit de planner</option>';
                 state.selectedDate='';
             } else {
                 d.innerHTML=dagen.map(s=>`<option value="${s.displayDatum}">Speeldag ${s.volgnummer} - ${s.fullDate}</option>`).join('');

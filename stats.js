@@ -12,244 +12,109 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
-// ==================== DATA FUNCTIES ====================
-function getPlayers() {
-    let players = [];
-    const savedState = localStorage.getItem('billiardState');
-    
-    if (savedState) {
-        try {
-            const state = JSON.parse(savedState);
-            players = state.players || [];
-        } catch (e) {
-            console.error('❌ Fout bij laden billiardState:', e);
-        }
-    }
-    
-    return players;
+// ==================== GEGEVENS UIT DE PLANNER ====================
+// De score-app rekent de rangschikking en de statistieken NIET zelf uit. Ze vraagt het resultaat aan de planner,
+// alleen wanneer de gebruiker de pagina opent. De laatst ontvangen versie wordt in localStorage bewaard en getoond als
+// de planner niet bereikbaar is (met "bijgewerkt op ...").
+const PLANNER_CACHE_SLEUTEL = 'plannerRangschikkingCache';
+let rangData = null;            // laatste rangschikking in weergavevorm (zie rangNaarWeergave)
+let rangKeuze = { seizoen: null, tot: null };
+let statistiekData = null;      // laatste lijst met spelers en totalen
+let detailData = null;          // laatste spelerdetails
+
+function plannerCacheLees(sleutel) {
+    try {
+        const alles = JSON.parse(localStorage.getItem(PLANNER_CACHE_SLEUTEL) || '{}');
+        return alles[sleutel] || null;
+    } catch (e) { return null; }
 }
 
-function getMatches() {
-    let allMatches = [];
-    const savedState = localStorage.getItem('billiardState');
-    
-    if (savedState) {
-        try {
-            const state = JSON.parse(savedState);
-            allMatches = (state.matches || []).concat(state.downloadedMatches || []);
-        } catch (e) {
-            console.error('❌ Fout bij laden matches:', e);
-        }
-    }
-    
-    // Filter alleen VOLTOOIDE matches van het actieve seizoen
-    let actiefId = null;
+function plannerCacheSchrijf(sleutel, data) {
     try {
-        actiefId = JSON.parse(savedState || '{}').actiefSeizoenId || null;
-    } catch (e) {}
-    const completedMatches = allMatches.filter(m => m.completed === true && m.seizoenId === actiefId);
-    console.log(`🏁 ${completedMatches.length} voltooide matches voor klassement`);
-    
-    return completedMatches;
+        const alles = JSON.parse(localStorage.getItem(PLANNER_CACHE_SLEUTEL) || '{}');
+        alles[sleutel] = { data: data, opgehaald: new Date().toISOString() };
+        const sleutels = Object.keys(alles);
+        if (sleutels.length > 40) { delete alles[sleutels[0]]; }      // klein houden
+        localStorage.setItem(PLANNER_CACHE_SLEUTEL, JSON.stringify(alles));
+    } catch (e) { console.warn('Bewaren van de laatste versie is mislukt:', e); }
+}
+
+// Haalt een pagina uit de planner. Geeft { data } of { fout: 'tekst' }.
+async function plannerOphalen(pad) {
+    const verbinding = (typeof leesVerbinding === 'function') ? leesVerbinding() : {};
+    if (!verbinding.adres || !verbinding.sleutel) {
+        return { fout: 'De verbinding met de planner is nog niet ingesteld (zie Beheer).' };
+    }
+    const afbreker = new AbortController();
+    const timer = setTimeout(function() { afbreker.abort(); }, 10000);
+    try {
+        const antwoord = await fetch(verbinding.adres + pad, {
+            headers: { 'X-API-Key': verbinding.sleutel }, cache: 'no-store', signal: afbreker.signal
+        });
+        if (antwoord.status === 401) { return { fout: 'De planner weigert de sleutel (Beheer).' }; }
+        if (!antwoord.ok) { return { fout: 'De planner gaf een fout (' + antwoord.status + ').' }; }
+        return { data: await antwoord.json() };
+    } catch (e) {
+        return { fout: 'De planner is niet bereikbaar.' };
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function formatLokaleTijd(iso) {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) { return iso || ''; }
+    return d.toLocaleString('nl-BE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 function getSeizoen() {
-    try {
-        const st = JSON.parse(localStorage.getItem('billiardState') || '{}');
-        const actief = (st.seizoenen || []).find(s => s.id === st.actiefSeizoenId);
-        if (actief) return actief.naam;
-    } catch (e) {}
-    const savedState = localStorage.getItem('billiardState');
-    if (savedState) {
-        try {
-            const state = JSON.parse(savedState);
-            if (state.seizoen) return state.seizoen;
-        } catch (e) {}
-    }
-    
-    const players = getPlayers();
-    if (players.length > 0 && players[0].seizoen) {
-        return players[0].seizoen;
-    }
-    
-    // Seizoen afleiden uit de eerste speeldag (een seizoen start in juli)
-    let dagen = [];
-    try {
-        const s = JSON.parse(localStorage.getItem('billiardState') || '{}');
-        dagen = (s.speeldagen || []).map(d => d.displayDatum).filter(Boolean).sort();
-    } catch (e) {}
-    if (dagen.length > 0) {
-        const p = dagen[0].split('-');
-        const jaar = parseInt(p[0]);
-        const maand = parseInt(p[1]);
-        const start = maand >= 7 ? jaar : jaar - 1;
-        return `${start}-${start + 1}`;
-    }
-    const nu = new Date();
-    const startNu = nu.getMonth() >= 6 ? nu.getFullYear() : nu.getFullYear() - 1;
-    return `${startNu}-${startNu + 1}`;
+    return rangData ? rangData.seizoenNaam : '';
 }
 
-// ==================== EXACTE MACRO LOGICA ====================
-// ==================== EXACTE MACRO LOGICA ====================
-// ==================== EXACTE MACRO LOGICA ====================
-function berekenExactMacroKlassement() {
-    const players = getPlayers();
-    const matches = getMatches();
-    
-    // Maak een map van spelernaam naar numerieke TSG
-    const playerTsgMap = {};
-    players.forEach(p => {
-        if (p.name) {
-            let tsg = p.tsg;
-            if (typeof tsg === 'string') {
-                tsg = parseFloat(tsg.replace(',', '.'));
-            }
-            playerTsgMap[p.name] = tsg || 0; // fallback naar 0 indien onbekend
-        }
-    });
-    
-    // Haal speeldagen uit state (geïmporteerd via CSV)
-    let speeldagenData = [];
-    const savedState = localStorage.getItem('billiardState');
-    if (savedState) {
-        try {
-            const state = JSON.parse(savedState);
-            if (state.speeldagen && Array.isArray(state.speeldagen)) {
-                speeldagenData = state.speeldagen.filter(s => s.seizoenId === state.actiefSeizoenId);
-            }
-        } catch (e) {
-            console.error('Fout bij laden speeldagen uit state:', e);
-        }
-    }
-    
-    // Als er GEEN speeldagen geïmporteerd zijn, fallback naar bestaande logica
-    if (speeldagenData.length === 0) {
-        if (matches.length === 0) {
-            return { speeldagen: [], spelersKlassement: [] };
-        }
-        const alleDatums = matches.map(m => m.date);
-        const uniekeDatums = [...new Set(alleDatums)].sort((a, b) => new Date(a) - new Date(b));
-        speeldagenData = uniekeDatums.map((datum, index) => ({
-            datum: datum,
-            speeldagNummer: index + 1,
-            jsDatum: new Date(datum),
-            displayDatum: datum
-        }));
-    }
-    
-    // Formatteer naar het formaat dat de rest van de code verwacht
-    const speeldagen = speeldagenData.map((item, index) => {
-        const d = new Date(item.jsDatum || item.datum);
-        const dag = d.getDate();
-        const maanden = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 
-                        'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
-        const maand = maanden[d.getMonth()];
+// Zet het antwoord van de planner om naar de vorm die de tabel hieronder verwacht.
+function rangNaarWeergave(api) {
+    const maanden = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+    const speeldagen = api.speeldagen.map(function(d) {
+        const delen = d.datum.split('-');
         return {
-            datum: item.displayDatum || item.datum,
-            speeldagNummer: item.volgnummer || (index + 1),
-            datumShort: `${dag}-${maand}`
+            datum: d.datum,
+            speeldagNummer: d.volgnummer,
+            datumShort: parseInt(delen[2], 10) + '-' + maanden[parseInt(delen[1], 10) - 1]
         };
     });
-    
-    // Sorteer op datum (voor het geval de CSV niet gesorteerd is)
-    speeldagen.sort((a, b) => new Date(a.datum) - new Date(b.datum));
-    
-    // Bereken matchpunten per speler per speeldag
-    const spelersMetPunten = players.filter(p => p.name).map(player => {
-        const spelerNaam = player.name;
-        const spelerMatches = matches.filter(m => 
-            (m.p1 === spelerNaam || m.p2 === spelerNaam) ||
-            (m.originalP1 === spelerNaam || m.originalP2 === spelerNaam)
-        );
-        
+    const spelersKlassement = api.spelers.map(function(sp) {
         const puntenPerDatum = {};
-        speeldagen.forEach(speeldag => {
-            puntenPerDatum[speeldag.datum] = [];
-        });
-        
-        spelerMatches.forEach(match => {
-            if (puntenPerDatum[match.date]) {
-                // Bepaal score, beurten en target van de speler in deze match
-                let spelerScore = 0;
-                let beurten = 0;
-                let doel = 0;
-                if (match.p1 === spelerNaam) {
-                    spelerScore = match.p1Score || 0;
-                    beurten = match.p1Turns ? match.p1Turns.length : 0;
-                    doel = match.target1 || 0;
-                } else if (match.p2 === spelerNaam) {
-                    spelerScore = match.p2Score || 0;
-                    beurten = match.p2Turns ? match.p2Turns.length : 0;
-                    doel = match.target2 || 0;
-                }
-                
-                // Gewonnen = target gehaald (bij gelijkspel dus beide spelers)
-                const isWinnaar = doel > 0 && spelerScore >= doel;
-                
-                // Excel-regel: gemiddelde minstens target / 20, in maximaal 20 beurten
-                const gemiddelde = beurten > 0 ? spelerScore / beurten : 0;
-                const gemiddeldeGehaald = beurten <= 20 && gemiddelde >= (doel / 20);
-                
-                // Matchpunten: 4 / 3 / 2 / 1
-                let matchpunten;
-                if (isWinnaar) {
-                    matchpunten = gemiddeldeGehaald ? 4 : 2;
-                } else {
-                    matchpunten = gemiddeldeGehaald ? 3 : 1;
-                }
-                
-                puntenPerDatum[match.date].push(matchpunten);
-            }
-        });
-        
-        // Bereken tussentotalen
         const tussentotalen = [];
-        let lopendTotaal = 0;
-        
-        speeldagen.forEach(speeldag => {
-            const puntenDezeDag = puntenPerDatum[speeldag.datum] || [];
-            const somDezeDag = puntenDezeDag.reduce((a, b) => a + b, 0);
-            lopendTotaal += somDezeDag;
-            tussentotalen.push(lopendTotaal);
+        let lopend = 0;
+        api.speeldagen.forEach(function(d) {
+            puntenPerDatum[d.datum] = (sp.matchpunten && sp.matchpunten[String(d.volgnummer)]) || [];
+            lopend += (sp.per_dag && sp.per_dag[String(d.volgnummer)]) || 0;
+            tussentotalen.push(lopend);
         });
-        
-        return {
-            naam: spelerNaam,
-            puntenPerDatum: puntenPerDatum,
-            tussentotalen: tussentotalen,
-            eindtotaal: lopendTotaal
-        };
+        return { id: sp.id, naam: sp.naam, positie: sp.positie, puntenPerDatum: puntenPerDatum,
+                 tussentotalen: tussentotalen, eindtotaal: sp.totaal };
     });
-    
-    // Sorteer op eindtotaal
-    const gesorteerdeSpelers = [...spelersMetPunten].sort((a, b) => {
-        if (b.eindtotaal !== a.eindtotaal) {
-            return b.eindtotaal - a.eindtotaal;
-        }
-        return a.naam.localeCompare(b.naam);
-    });
-    
-    gesorteerdeSpelers.forEach((speler, index) => {
-        speler.positie = index + 1;
-    });
-    
     return {
-        speeldagen: speeldagen,
-        spelersKlassement: gesorteerdeSpelers
+        speeldagen: speeldagen, spelersKlassement: spelersKlassement,
+        seizoenNaam: api.seizoen.naam, seizoenId: api.seizoen.id, seizoenen: api.seizoenen || [],
+        bijgewerktOp: api.bijgewerkt_op, bevroren: !!api.bevroren, tot: api.tot_volgnummer,
+        alleDagen: api.alle_speeldagen || api.speeldagen
     };
 }
+
 // ==================== EXACTE MACRO KLASSEMENT PAGINA ====================
-function loadRankingPage() {
-    console.log('🏆 loadRankingPage() - Exacte Excel VBA Macro');
-    
+function tekenRangschikking(rang, melding) {
     try {
-        const klassement = berekenExactMacroKlassement();
-        const { speeldagen, spelersKlassement } = klassement;
-        const seizoen = getSeizoen();
+        const { speeldagen, spelersKlassement } = rang;
+        const seizoen = rang.seizoenNaam;
+        const bediening = rangschikkingBediening(rang, melding);
         
-        if (spelersKlassement.length === 0) {
-            return showNoDataMessage('rankingContent', 'voltooide matches');
+        if (spelersKlassement.length === 0 || speeldagen.length === 0) {
+            const leeg = document.getElementById('rankingContent');
+            if (leeg) {
+                leeg.innerHTML = bediening + '<div class="no-data-message"><h3>Nog geen uitslagen</h3><p>Er zijn nog geen voltooide matchen in dit seizoen.</p></div>';
+            }
+            return;
         }
         
         const aantalSpeeldagen = speeldagen.length;
@@ -428,225 +293,162 @@ function loadRankingPage() {
         
         const content = document.getElementById('rankingContent');
         if (content) {
-            content.innerHTML = html;
-            console.log('✅ Exacte Excel VBA Macro Klassement getoond');
+            content.innerHTML = bediening + html;
         }
         
     } catch (error) {
-        console.error('❌ Fout in loadRankingPage:', error);
+        console.error('❌ Fout in tekenRangschikking:', error);
         showErrorMessage('rankingContent', error);
+    }
+}
+
+// Knoppen per seizoen, keuze "stand na speeldag X" en de regel "bijgewerkt op ...".
+function rangschikkingBediening(rang, melding) {
+    let h = '<div class="no-print" style="margin-bottom:15px;">';
+    h += '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">';
+    (rang.seizoenen || []).forEach(function(sz) {
+        const gekozen = sz.id === rang.seizoenId;
+        h += '<button onclick="loadRankingPage({seizoen:' + sz.id + ', tot:null})" style="padding:10px 16px; border-radius:6px; border:2px solid ' + (gekozen ? '#3498db' : 'transparent') + '; background:' + (gekozen ? '#3b5998' : '#34495e') + '; color:white; cursor:pointer;">' +
+             sz.naam + (sz.afgesloten ? ' (afgesloten)' : (sz.actief ? ' (lopend)' : '')) + '</button>';
+    });
+    h += '</div>';
+    if (rang.alleDagen && rang.alleDagen.length > 0) {
+        h += '<label style="color:#bdc3c7;">Stand na speeldag <select onchange="loadRankingPage({seizoen:' + rang.seizoenId + ', tot:this.value===\'\'?null:parseInt(this.value,10)})" style="padding:8px; border-radius:5px;">';
+        h += '<option value="">alle speeldagen</option>';
+        rang.alleDagen.forEach(function(d) {
+            h += '<option value="' + d.volgnummer + '"' + (rang.tot === d.volgnummer ? ' selected' : '') + '>' + d.volgnummer + '</option>';
+        });
+        h += '</select></label>';
+    }
+    h += '<p style="margin:8px 0 0 0; color:#bdc3c7; font-size:0.9em;">Bijgewerkt op ' + formatLokaleTijd(rang.bijgewerktOp) +
+         (rang.bevroren ? ' &mdash; eindstand van het afgesloten seizoen' : '') + '</p>';
+    if (melding) {
+        h += '<p style="margin:6px 0 0 0; color:#f1c40f;">' + melding + '</p>';
+    }
+    h += '</div>';
+    return h;
+}
+
+// Opent de rangschikking: toont meteen de laatst bewaarde versie (als die er is) en vraagt daarna de planner om de nieuwste.
+async function loadRankingPage(keuze) {
+    if (keuze && typeof keuze === 'object' && 'seizoen' in keuze) {
+        rangKeuze = { seizoen: keuze.seizoen, tot: keuze.tot };
+    } else if (!keuze || typeof keuze !== 'object') {
+        rangKeuze = { seizoen: null, tot: null };      // pagina vers geopend: lopend seizoen
+    }
+    const pad = '/api/rangschikking' + (rangKeuze.seizoen !== null || rangKeuze.tot !== null
+        ? '?' + [rangKeuze.seizoen !== null ? 'seizoen=' + rangKeuze.seizoen : '', rangKeuze.tot !== null ? 'tot=' + rangKeuze.tot : ''].filter(Boolean).join('&') : '');
+    const sleutel = 'rang:' + pad;
+    const bewaard = plannerCacheLees(sleutel);
+    const inhoud = document.getElementById('rankingContent');
+    if (bewaard && inhoud) {
+        rangData = rangNaarWeergave(bewaard.data);
+        tekenRangschikking(rangData, 'Bezig met vernieuwen...');
+    } else if (inhoud) {
+        inhoud.innerHTML = '<div class="no-data-message"><p>Rangschikking ophalen uit de planner...</p></div>';
+    }
+    const antwoord = await plannerOphalen(pad);
+    if (antwoord.data && antwoord.data.spelers && antwoord.data.speeldagen) {
+        plannerCacheSchrijf(sleutel, antwoord.data);
+        rangData = rangNaarWeergave(antwoord.data);
+        tekenRangschikking(rangData, '');
+    } else if (bewaard) {
+        rangData = rangNaarWeergave(bewaard.data);
+        tekenRangschikking(rangData, antwoord.fout + ' Dit is de laatst ontvangen versie van ' + formatLokaleTijd(bewaard.opgehaald) + '.');
+    } else if (inhoud) {
+        rangData = null;
+        inhoud.innerHTML = '<div class="no-data-message"><h3>Geen rangschikking beschikbaar</h3><p>' + antwoord.fout + '</p></div>';
     }
 }
 
 // ==================== SPELER STATISTIEKEN PAGINA (ORIGINEEL) ====================
 function loadStatsPage() {
-    console.log('📈 loadStatsPage()');
-    
+    return toonStatistieken();
+}
+
+async function toonStatistieken() {
+    const inhoud = document.getElementById('statsContent');
+    if (!inhoud) { return; }
+    const sleutel = 'stat';
+    const bewaard = plannerCacheLees(sleutel);
+    if (bewaard) {
+        statistiekData = bewaard.data;
+        tekenStatistieken(statistiekData, 'Bezig met vernieuwen...');
+    } else {
+        inhoud.innerHTML = '<div class="no-data-message"><p>Statistieken ophalen uit de planner...</p></div>';
+    }
+    const antwoord = await plannerOphalen('/api/statistieken');
+    if (antwoord.data && Array.isArray(antwoord.data.spelers)) {
+        plannerCacheSchrijf(sleutel, antwoord.data);
+        statistiekData = antwoord.data;
+        tekenStatistieken(statistiekData, '');
+    } else if (bewaard) {
+        tekenStatistieken(bewaard.data, antwoord.fout + ' Dit is de laatst ontvangen versie van ' + formatLokaleTijd(bewaard.opgehaald) + '.');
+    } else {
+        inhoud.innerHTML = '<div class="no-data-message"><h3>Geen statistieken beschikbaar</h3><p>' + antwoord.fout + '</p></div>';
+    }
+}
+
+function tekenStatistieken(data, melding) {
     try {
-        const players = getPlayers();
-        const matches = getMatches();
-        
-        if (players.length === 0) {
+        const spelers = data.spelers || [];
+        if (spelers.length === 0) {
             return showNoDataMessage('statsContent', 'spelers');
         }
-        
+        const totaalMatchen = spelers.reduce(function(som, sp) { return som + sp.totalen.matchen; }, 0) / 2;
         let html = `
             <div class="stats-header">
                 <h2>📊 Speler Statistieken</h2>
-                <p style="color: #ffffff;">${players.length} spelers, ${matches.length} voltooide matches</p>
+                <p style="color: #ffffff;">Seizoen ${data.seizoen.naam}: ${spelers.length} spelers, ${totaalMatchen} voltooide matches</p>
+                <p style="color: #bdc3c7; font-size:0.9em;">Bijgewerkt op ${formatLokaleTijd(data.bijgewerkt_op)}${data.bevroren ? ' &mdash; afgesloten seizoen' : ''}</p>
+                ${melding ? '<p style="color:#f1c40f;">' + melding + '</p>' : ''}
             </div>
             <div class="players-stats-grid">
         `;
-        
-        players.forEach(player => {
-            const spelerNaam = player.name;
-            if (!spelerNaam) return;
-            
-            const spelerMatches = matches.filter(m => 
-                m.p1 === spelerNaam || m.p2 === spelerNaam
-            );
-            
-            if (spelerMatches.length === 0) {
+        spelers.forEach(function(sp) {
+            const t = sp.totalen;
+            const tsg = sp.tsg ? Number(sp.tsg).toFixed(3).replace('.', ',') : 'N/A';
+            if (!t.matchen) {
                 html += `
                     <div class="player-stats-card no-data-card">
-                        <h3>${spelerNaam}</h3>
-                        <p class="no-data-text" style="color: #ff6b6b;">
-                            Geen voltooide matches
-                        </p>
+                        <h3>${sp.naam}</h3>
+                        <p class="no-data-text" style="color: #ff6b6b;">Geen voltooide matches</p>
                         <div class="stats-summary">
-                            <p><strong>TSG:</strong> ${player.tsg || 'N/A'}</p>
-                            <p><strong>Target:</strong> ${player.target || 'N/A'}</p>
+                            <p><strong>TSG:</strong> ${tsg}</p>
+                            <p><strong>Target:</strong> ${sp.target || 'N/A'}</p>
                         </div>
-                        <button class="detail-btn disabled-btn" disabled>
-                            📈 Geen data
-                        </button>
+                        <button class="detail-btn disabled-btn" disabled>📈 Geen data</button>
                     </div>
                 `;
                 return;
             }
-            
-            const gewonnenMatches = spelerMatches.filter(m => m.p1 === spelerNaam ? (m.p1Score || 0) >= (m.target1 || 1) : (m.p2Score || 0) >= (m.target2 || 1));
-            const winPercentage = (gewonnenMatches.length / spelerMatches.length * 100).toFixed(1);
-            
-            // Bereken gemiddelde score
-            let totaalScore = 0;
-            let totaalBeurten = 0;
-            
-            spelerMatches.forEach(match => {
-                const isPlayer1 = match.p1 === spelerNaam;
-                totaalScore += isPlayer1 ? (match.p1Score || 0) : (match.p2Score || 0);
-                if (isPlayer1 && match.p1Turns) {
-                    totaalBeurten += match.p1Turns.length;
-                } else if (!isPlayer1 && match.p2Turns) {
-                    totaalBeurten += match.p2Turns.length;
-                }
-            });
-            
-            const gemiddelde = totaalBeurten > 0 ? (totaalScore / totaalBeurten).toFixed(2) : '0.00';
-            
-            // Hoogste reeks
-            let hoogsteReeks = 0;
-            spelerMatches.forEach(match => {
-                const isPlayer1 = match.p1 === spelerNaam;
-                const reeks = isPlayer1 ? (match.p1Highest || 0) : (match.p2Highest || 0);
-                if (reeks > hoogsteReeks) hoogsteReeks = reeks;
-            });
-            
             html += `
                 <div class="player-stats-card">
                     <div class="card-header-excel">
-                        <h3>${spelerNaam}</h3>
-                        <span class="match-count-badge">${spelerMatches.length} matchen</span>
+                        <h3>${sp.naam}</h3>
+                        <span class="match-count-badge">${t.matchen} matchen</span>
                     </div>
-                    
-                    <button onclick="showSpelerDetail('${spelerNaam}')" 
-                            class="detail-btn">
-                        📈 Detail Statistieken
-                    </button>
-                    
+                    <button onclick="showSpelerDetail(${sp.id})" class="detail-btn">📈 Detail Statistieken</button>
                     <div class="stats-summary">
-                        <p><strong>Gesp.:</strong> ${spelerMatches.length}</p>
-                        <p><strong>Gew.:</strong> ${gewonnenMatches.length}</p>
-                        <p><strong>Win %:</strong> ${winPercentage}%</p>
-                        <p><strong>Gem.:</strong> ${gemiddelde}</p>
-                        <p><strong>HR:</strong> ${hoogsteReeks}</p>
-                        <p><strong>TSG:</strong> ${player.tsg || 'N/A'}</p>
+                        <p><strong>Gesp.:</strong> ${t.matchen}</p>
+                        <p><strong>Gew.:</strong> ${t.gewonnen}</p>
+                        <p><strong>Win %:</strong> ${t.perc_gewonnen.toFixed(1)}%</p>
+                        <p><strong>Gem.:</strong> ${t.gemiddelde.toFixed(2)}</p>
+                        <p><strong>HR:</strong> ${t.hoogste}</p>
+                        <p><strong>TSG:</strong> ${tsg}</p>
                     </div>
                 </div>
             `;
         });
-        
         html += `</div>`;
-        
-        const content = document.getElementById('statsContent');
-        if (content) {
-            content.innerHTML = html;
-            console.log('✅ Statistieken getoond');
-        }
-        
+        document.getElementById('statsContent').innerHTML = html;
     } catch (error) {
-        console.error('❌ Fout in loadStatsPage:', error);
+        console.error('❌ Fout in tekenStatistieken:', error);
         showErrorMessage('statsContent', error);
     }
 }
 
 // ==================== SPELER DETAIL FUNCTIES (ORIGINEEL) ====================
-function generateExcelStylePlayerDetail(playerName) {
-    const players = getPlayers();
-    const matches = getMatches();
-    
-    const player = players.find(p => p.name === playerName);
-    if (!player) {
-        return '<div class="error-message">Speler niet gevonden</div>';
-    }
-    
-    const spelerMatches = matches.filter(m => 
-        m.p1 === playerName || m.p2 === playerName
-    );
-    
-    if (spelerMatches.length === 0) {
-        return `
-            <div class="no-data-message">
-                <h3>Geen match geschiedenis</h3>
-                <p>${playerName} heeft nog geen voltooide matches.</p>
-            </div>
-        `;
-    }
-    
-    // Sorteer matches op datum
-    spelerMatches.sort((a, b) => new Date(a.date) - new Date(b.date));
-    
-    const targetEersteZes = player.targetEersteZes || 0;
-    const tsgEersteZes = player.tsgEersteZes || 0;
-    const tsg = player.tsg ? parseFloat(player.tsg.replace(',', '.')) : 0;
-    const target = player.target || 50;
-    
-    let totaalGewonnen = 0;
-    let cumulatieveJ = 0;
-    let resultRows = [];
-    
-    spelerMatches.forEach((match, index) => {
-        const isPlayer1 = match.p1 === playerName;
-        const tegenstander = isPlayer1 ? match.p2 : match.p1;
-        const punten = isPlayer1 ? (match.p1Score || 0) : (match.p2Score || 0);
-        const beurten = isPlayer1 ? 
-            (match.p1Turns ? match.p1Turns.length : 0) : 
-            (match.p2Turns ? match.p2Turns.length : 0);
-        const hoogsteReeks = isPlayer1 ? (match.p1Highest || 0) : (match.p2Highest || 0);
-        const doel = isPlayer1 ? (match.target1 || 0) : (match.target2 || 0);
-        const gewonnen = doel > 0 && punten >= doel;
-        
-        const aantalPartijen = index + 1;
-        if (gewonnen) totaalGewonnen++;
-        
-        const gemiddeldePerPartij = beurten > 0 ? (punten / beurten) : 0;
-        cumulatieveJ += gemiddeldePerPartij;
-        const totaalGemiddelde = cumulatieveJ / aantalPartijen;
-        
-        let winstVerlies;
-        if (aantalPartijen <= 6 && tsgEersteZes > 0) {
-            winstVerlies = ((totaalGemiddelde / tsgEersteZes) * 100 - 100);
-        } else {
-            winstVerlies = ((totaalGemiddelde / tsg) * 100 - 100);
-        }
-        
-        let percHoogsteReeks;
-        if (aantalPartijen <= 6 && targetEersteZes > 0) {
-            percHoogsteReeks = (hoogsteReeks / targetEersteZes) * 100;
-        } else {
-            percHoogsteReeks = (hoogsteReeks / target) * 100;
-        }
-        
-        const percGewonnen = (totaalGewonnen / aantalPartijen) * 100;
-        const percVerloren = 100 - percGewonnen;
-        
-        // Matchpunten volgens de Excel-regel: gemiddelde minstens target / 20, in maximaal 20 beurten
-        const gemiddeldeDezeMatch = gemiddeldePerPartij; // punten/beurten
-        const gemiddeldeGehaald = beurten <= 20 && gemiddeldeDezeMatch >= (doel / 20);
-        const matchpunten = gewonnen ? (gemiddeldeGehaald ? 4 : 2) : (gemiddeldeGehaald ? 3 : 1);
-        
-        resultRows.push({
-            speeldag: Math.floor(index / 2) + 1,
-            tegenstander: tegenstander,
-            datum: match.date,
-            punten: punten,
-            beurten: beurten,
-            hoogsteReeks: hoogsteReeks,
-            aantalPartijen: aantalPartijen,
-            gewonnen: gewonnen ? "Ja" : "Nee",
-            totaalGewonnen: totaalGewonnen,
-            gemiddeldePerPartij: gemiddeldePerPartij,
-            totaalGemiddelde: totaalGemiddelde,
-            winstVerlies: winstVerlies,
-            percHoogsteReeks: percHoogsteReeks,
-            percGewonnen: percGewonnen,
-            percVerloren: percVerloren,
-            matchpunten: matchpunten
-        });
-    });
-    
-    return createExcelTableHTML(playerName, player, resultRows);
-}
 function formatDateForKlassement(dateStr) {
     if (!dateStr) return '';
     try {
@@ -813,52 +615,57 @@ function calculateTargetValue(kValue, target) {
     return Math.ceil(resultaatL);
 }
 
-function showSpelerDetail(spelerNaam) {
-    console.log(`Laad Excel-stijl detail voor: ${spelerNaam}`);
-    
-    const players = getPlayers();
-    const player = players.find(p => p.name === spelerNaam);
-    
-    if (!player) {
-        document.getElementById('statsContent').innerHTML = `
-            <div class="error-message">
-                <h3>Speler niet gevonden</h3>
-                <p>Speler "${spelerNaam}" bestaat niet in de database.</p>
-            </div>
-        `;
+async function showSpelerDetail(spelerId) {
+    const inhoud = document.getElementById('statsContent');
+    if (!inhoud) { return; }
+    const sleutel = 'speler:' + spelerId;
+    const bewaard = plannerCacheLees(sleutel);
+    inhoud.innerHTML = '<div class="no-data-message"><p>Gegevens ophalen uit de planner...</p></div>';
+    let data = null, melding = '';
+    const antwoord = await plannerOphalen('/api/speler/' + spelerId + '/details');
+    if (antwoord.data && antwoord.data.speler && Array.isArray(antwoord.data.matchen)) {
+        data = antwoord.data;
+        plannerCacheSchrijf(sleutel, data);
+    } else if (bewaard) {
+        data = bewaard.data;
+        melding = antwoord.fout + ' Dit is de laatst ontvangen versie van ' + formatLokaleTijd(bewaard.opgehaald) + '.';
+    } else {
+        inhoud.innerHTML = '<div class="error-message"><h3>Gegevens niet beschikbaar</h3><p>' + antwoord.fout + '</p><button class="back-btn" onclick="loadStatsPage()">← Terug naar overzicht</button></div>';
         return;
     }
-    
-    const excelTable = generateExcelStylePlayerDetail(spelerNaam);
-    
-    // Bouw ref-values alleen voor ingevelde velden
+    detailData = data;
+    const sp = data.speler;
+    const tsgTekst = sp.tsg ? Number(sp.tsg).toFixed(3).replace('.', ',') : '';
     const refItems = [
-        { label: 'TSG:', value: player.tsg },
-        { label: 'Target:', value: player.target },
-        { label: 'TSG eerste 6:', value: player.tsgEersteZes },
-        { label: 'Target eerste 6:', value: player.targetEersteZes }
-    ].filter(item => {
-        // Toon alleen als waarde bestaat, niet leeg is en niet gelijk aan 'N/A'
-        return item.value && 
-               item.value !== 'N/A' && 
-               item.value !== '' && 
-               item.value !== null && 
-               item.value !== undefined;
-    });
-    
-    // Genereer HTML voor de ref-values als er minstens één item is
-    const refValuesHtml = refItems.length > 0 
-        ? `<div class="ref-values">
-            ${refItems.map(item => `
-                <div class="ref-item">
-                    <span class="ref-label">${item.label}</span>
-                    <span class="ref-value">${item.value}</span>
-                </div>
-            `).join('')}
-           </div>`
-        : ''; // Geen ref-values als alles leeg is
-    
-    document.getElementById('statsContent').innerHTML = `
+        { label: 'TSG:', value: tsgTekst },
+        { label: 'Target:', value: sp.target || '' },
+        { label: 'TSG eerste 6:', value: sp.tsg_eerste_zes ? Number(sp.tsg_eerste_zes).toFixed(3).replace('.', ',') : '' },
+        { label: 'Target eerste 6:', value: sp.target_eerste_zes || '' }
+    ].filter(function(item) { return item.value !== '' && item.value !== null && item.value !== undefined; });
+    const refValuesHtml = refItems.length > 0
+        ? '<div class="ref-values">' + refItems.map(function(item) {
+              return '<div class="ref-item"><span class="ref-label">' + item.label + '</span><span class="ref-value">' + item.value + '</span></div>';
+          }).join('') + '</div>'
+        : '';
+    let tabel;
+    if (data.matchen.length === 0) {
+        tabel = '<div class="no-data-message"><h3>Geen match geschiedenis</h3><p>' + sp.naam + ' heeft nog geen voltooide matches.</p></div>';
+    } else {
+        const rijen = data.matchen.map(function(m) {
+            return {
+                speeldag: m.speeldag, tegenstander: m.tegenstander, datum: m.datum, punten: m.score,
+                beurten: m.beurten, hoogsteReeks: m.hoogste, aantalPartijen: m.aantal_partijen,
+                gewonnen: m.gewonnen ? 'Ja' : 'Nee', totaalGewonnen: m.totaal_gewonnen,
+                gemiddeldePerPartij: m.gemiddelde, totaalGemiddelde: m.totaal_gemiddelde,
+                winstVerlies: m.winst_verlies, percHoogsteReeks: m.perc_hoogste_reeks,
+                percGewonnen: m.perc_gewonnen, percVerloren: m.perc_verloren, matchpunten: m.punten
+            };
+        });
+        tabel = createExcelTableHTML(sp.naam, {
+            tsg: sp.tsg, target: sp.target, tsgEersteZes: sp.tsg_eerste_zes, targetEersteZes: sp.target_eerste_zes
+        }, rijen);
+    }
+    inhoud.innerHTML = `
         <style>
             .detail-header {
                 display: flex;
@@ -904,18 +711,22 @@ function showSpelerDetail(spelerNaam) {
         <div class="excel-detail-view">
             <div class="detail-header">
                 <button class="back-btn" onclick="loadStatsPage()">← Terug naar overzicht</button>
-                <h2>${spelerNaam} - Overzicht</h2>
+                <h2>${sp.naam} - Overzicht</h2>
                 ${refValuesHtml}
             </div>
-            ${excelTable}
+            ${melding ? '<p style="color:#f1c40f;">' + melding + '</p>' : ''}
+            ${tabel}
         </div>
     `;
 }
 
 // ==================== EXPORT FUNCTIES ====================
 function exportMacroKlassement() {
-    const klassement = berekenExactMacroKlassement();
-    const { speeldagen, spelersKlassement } = klassement;
+    if (!rangData) {
+        alert('Geen data om te exporteren');
+        return;
+    }
+    const { speeldagen, spelersKlassement } = rangData;
     const seizoen = getSeizoen();
     
     if (spelersKlassement.length === 0) {
@@ -970,33 +781,15 @@ function exportMacroKlassement() {
 }
 
 function exportSpelerData(spelerNaam) {
-    const matches = getMatches();
-    const spelerMatches = matches.filter(m => 
-        m.p1 === spelerNaam || m.p2 === spelerNaam
-    );
-    
-    if (spelerMatches.length === 0) {
+    const rijen = (detailData && detailData.speler && detailData.speler.naam === spelerNaam) ? detailData.matchen : [];
+    if (rijen.length === 0) {
         alert('Geen data om te exporteren');
         return;
     }
-    
-    let csv = 'Datum;Tegenstander;Eigen Score;Tegenstander Score;Gewonnen;Hoogste Reeks;Matchpunten\n';
-    
-    spelerMatches.forEach(match => {
-        const isPlayer1 = match.p1 === spelerNaam;
-        const tegenstander = isPlayer1 ? match.p2 : match.p1;
-        const eigenScore = isPlayer1 ? (match.p1Score || 0) : (match.p2Score || 0);
-        const tegenScore = isPlayer1 ? (match.p2Score || 0) : (match.p1Score || 0);
-        const doel = isPlayer1 ? (match.target1 || 0) : (match.target2 || 0);
-        const beurten = isPlayer1 ? (match.p1Turns ? match.p1Turns.length : 0) : (match.p2Turns ? match.p2Turns.length : 0);
-        const gewonnen = (doel > 0 && eigenScore >= doel) ? 'Ja' : 'Nee';
-        const hoogsteReeks = isPlayer1 ? (match.p1Highest || 0) : (match.p2Highest || 0);
-        const gemiddeldeGehaald = beurten > 0 && beurten <= 20 && (eigenScore / beurten) >= (doel / 20);
-        const matchpunten = gewonnen === 'Ja' ? (gemiddeldeGehaald ? 4 : 2) : (gemiddeldeGehaald ? 3 : 1);
-        
-        csv += `${match.date};${tegenstander};${eigenScore};${tegenScore};${gewonnen};${hoogsteReeks};${matchpunten}\n`;
+    let csv = 'Datum;Tegenstander;Eigen Score;Target;Beurten;Gewonnen;Hoogste Reeks;Matchpunten\n';
+    rijen.forEach(function(m) {
+        csv += `${m.datum};${m.tegenstander};${m.score};${m.target};${m.beurten};${m.gewonnen ? 'Ja' : 'Nee'};${m.hoogste};${m.punten}\n`;
     });
-    
     const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -1006,7 +799,6 @@ function exportSpelerData(spelerNaam) {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    
     alert(`Match data van ${spelerNaam} geëxporteerd!`);
 }
 
@@ -1122,9 +914,7 @@ function showErrorMessage(elementId, error) {
 }
 
 function refreshKlassement() {
-    if (confirm('Klassement herberekenen met macro-logica?\n\nAlle berekeningen worden opnieuw uitgevoerd zoals in de Excel VBA macro.')) {
-        loadRankingPage();
-    }
+    loadRankingPage(rangKeuze);       // opnieuw ophalen bij de planner
 }
 
 // ============================================================
@@ -1295,7 +1085,6 @@ initScoreAudio();
 window.loadStatsPage = loadStatsPage;
 window.loadRankingPage = loadRankingPage;
 window.showSpelerDetail = showSpelerDetail;
-window.generateExcelStylePlayerDetail = generateExcelStylePlayerDetail;
 window.createExcelTableHTML = createExcelTableHTML;
 window.calculateTargetValue = calculateTargetValue;
 window.exportMacroKlassement = exportMacroKlassement;
