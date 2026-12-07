@@ -17,12 +17,14 @@
     #klok { font-size: clamp(18px, 3.5vmin, 40px); color: #ecf0f1; }
     main { flex: 1; display: grid; gap: 3vmin; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-content: center; }
     .tegel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5vmin;
-             min-height: 28vmin; border-radius: 3vmin; background: rgba(44, 62, 80, 0.82); color: white; text-decoration: none;
+             min-height: 28vmin; border-radius: 3vmin; background-color: rgba(44, 62, 80, 0.82); color: white; text-decoration: none;
              border: 0.6vmin solid transparent; text-align: center; padding: 2vmin; }
+    .tegel.foto { justify-content: flex-end; background-size: cover; background-position: center; overflow: hidden; }
+    .tegel.foto .naam, .tegel.foto .uitleg { text-shadow: 0 2px 8px rgba(0,0,0,0.9); color: white; }
     .tegel .icoon { font-size: clamp(48px, 11vmin, 130px); line-height: 1; }
     .tegel .naam { font-size: clamp(22px, 4.5vmin, 52px); font-weight: bold; }
     .tegel .uitleg { font-size: clamp(14px, 2.4vmin, 28px); color: #bdc3c7; }
-    a.tegel:hover, a.tegel:focus { background: rgba(59, 89, 152, 0.92); border-color: #3498db; outline: none; }
+    a.tegel:hover, a.tegel:focus { background-color: rgba(59, 89, 152, 0.92); border-color: #3498db; outline: none; }
     .tegel.binnenkort { opacity: 0.8; border: 0.6vmin dashed #95a5a6; background: rgba(44, 62, 80, 0.55); }
     footer { margin-top: 3vmin; color: #bdc3c7; font-size: clamp(12px, 2vmin, 22px); text-align: center; }
 </style>
@@ -38,9 +40,10 @@
 <script>
 // ============ HIER pas je de tegels aan ============
 // Een nieuwe activiteit toevoegen = één regel erbij. 'url' leeg laten of 'binnenkort: true' zetten = grijze tegel.
+// 'foto' = een afbeelding in de tegel in plaats van 'icoon'.
 // Adressen mogen volledig zijn (https://...) of relatief (index.html) .
 const TEGELS = [
-    { naam: 'Biljart',      icoon: '⚪🟡🔴', uitleg: 'Scorebord', url: 'index.html' },
+    { naam: 'Biljart',      foto: 'biljart.webp', uitleg: 'Scorebord', url: 'index.html' },
     { naam: 'Kaartavond',   icoon: '🃏', uitleg: 'Binnenkort', binnenkort: true },
     { naam: 'Tapbiljart',   icoon: '🔴⚪', uitleg: 'Binnenkort', binnenkort: true },
     { naam: 'Darts',        icoon: '🎯', uitleg: 'Binnenkort', binnenkort: true }
@@ -54,6 +57,15 @@ TEGELS.forEach(function(t) {
     el.className = 'tegel' + (actief ? '' : ' binnenkort');
     if (actief) { el.href = t.url; } else { el.setAttribute('aria-disabled', 'true'); }
     el.innerHTML = '<div class="icoon"></div><div class="naam"></div><div class="uitleg"></div>';
+    if (t.foto) {
+        el.classList.add('foto');
+        el.style.backgroundImage = 'linear-gradient(to top, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.05) 55%), url("' + t.foto + '")';
+        el.children[0].remove();
+        el.children[0].textContent = t.naam;
+        el.children[1].textContent = t.uitleg || '';
+        doos.appendChild(el);
+        return;
+    }
     el.children[0].textContent = t.icoon;
     el.children[1].textContent = t.naam;
     el.children[2].textContent = t.uitleg || '';
