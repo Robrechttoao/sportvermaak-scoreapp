@@ -8,7 +8,9 @@
     * { box-sizing: border-box; font-family: Arial, sans-serif; }
     html, body { height: 100%; margin: 0; }
     body { background: #2c3e50; color: white; display: flex; flex-direction: column; padding: 3vmin; cursor: default; }
-    header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3vmin; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 3vmin; margin-bottom: 3vmin; }
+    .merk { display: flex; align-items: center; gap: 3vmin; }
+    .merk img { height: clamp(70px, 16vmin, 150px); width: auto; border-radius: 1.5vmin; border: 0.4vmin solid #34495e; }
     h1 { margin: 0; font-size: clamp(24px, 5vmin, 56px); }
     #klok { font-size: clamp(18px, 3.5vmin, 40px); color: #bdc3c7; }
     main { flex: 1; display: grid; gap: 3vmin; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-content: center; }
@@ -25,7 +27,10 @@
 </head>
 <body>
 <header>
-    <h1>Café De Engel</h1>
+    <div class="merk">
+        <img src="cafe-de-engel.png" alt="Café De Engel">
+        <h1>Café De Engel</h1>
+    </div>
     <div id="klok"></div>
 </header>
 <main id="tegels"></main>
