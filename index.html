@@ -1086,7 +1086,7 @@ body { background: #2c3e50; color: black; position: fixed; width: 100%; height: 
 
 /* ========== KLEINE BLOKJES: GEMIDDELDE, HOOGSTE REEKS, TSG ==========
    Groter (breder en met grotere cijfers), en bij beide spelers dezelfde volgorde van links naar rechts:
-   gespeeld gemiddelde, hoogste reeks, TSG. Op kleinere schermen (tot 1100 breed) blijven de oude maten. */
+   gespeeld gemiddelde, nog nodig voor je TSG, hoogste reeks, TSG. Op kleinere schermen (tot 1100 breed) blijven de oude maten. */
 .stat-group.right-group { flex-direction: row-reverse !important; }
 @media (min-width: 1101px) {
     .score-controls .stat-box {
@@ -1240,14 +1240,14 @@ body { background: #2c3e50; color: black; position: fixed; width: 100%; height: 
 <div class="score-controls">
         <div class="stat-group left-group">
         <div class="stat-box" id="p1PlayedAvg">0,00</div>
+        <div class="stat-box" id="p1NodigTsg">−</div>
         <div class="stat-box" id="p1Highest">0</div>
         <div class="stat-box" id="p1TargetAvg">−</div>
-        <div class="stat-box" id="p1NodigTsg">−</div>
     </div>
         <div class="stat-group right-group">
-        <div class="stat-box" id="p2NodigTsg">−</div>
         <div class="stat-box" id="p2TargetAvg">−</div>
         <div class="stat-box" id="p2Highest">0</div>
+        <div class="stat-box" id="p2NodigTsg">−</div>
         <div class="stat-box" id="p2PlayedAvg">0,00</div>
     </div>
     </div>
