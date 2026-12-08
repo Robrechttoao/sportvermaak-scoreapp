@@ -936,6 +936,9 @@ body { background: #2c3e50; color: black; position: fixed; width: 100%; height: 
 #p1Highest::before, #p2Highest::before { content: "⭐"; color: #f1c40f; }
 #p1TargetAvg::before, #p2TargetAvg::before { content: "🎯"; color: #e67e22; }
 #p1NodigTsg::before, #p2NodigTsg::before { content: "💎"; color: #1abc9c; }
+/* Op of boven je TSG: groene achtergrond en een ander icoon; het cijfer is dan het aantal punten dat je overhebt */
+#p1NodigTsg.nodig-over, #p2NodigTsg.nodig-over { background: rgba(46, 140, 90, 0.78) !important; }
+#p1NodigTsg.nodig-over::before, #p2NodigTsg.nodig-over::before { content: "🚀"; }
 
 /* 📱 Responsive aanpassingen (behoud kleuren) */
 @media (max-width: 1100px) {
@@ -2258,12 +2261,20 @@ function kleurGemiddelde(el, p, extra) {
 // Zelfde afronding als de kleur van het gespeeld gemiddelde (2 decimalen): het blokje staat op 0 precies wanneer het gemiddelde groen wordt.
 function nodigVoorTsg(p, extra) {
     const tsg = parseFloat(String(p.fixedTSG).replace(',', '.'));
-    if (isNaN(tsg) || tsg <= 0) { return '−'; }
+    if (isNaN(tsg) || tsg <= 0) { return { tekst: '−', over: false }; }
     const n = p.turns.length + 1;                       // de beurt die bezig is telt mee
     const doel = Math.round(tsg * 100);
     let totaal = Math.max(0, Math.floor(tsg * n) - 2);
     while (Math.round(totaal / n * 100) < doel) { totaal++; }
-    return Math.max(0, totaal - p.score - extra);
+    const verschil = totaal - p.score - extra;          // > 0: nog te maken, <= 0: je zit er al boven
+    // Boven je TSG: het blokje toont hoeveel punten je overhebt (groen, ander icoon)
+    return verschil > 0 ? { tekst: String(verschil), over: false } : { tekst: String(-verschil), over: true };
+}
+function toonNodigVoorTsg(el, p, extra) {
+    if (!el) { return; }
+    const r = nodigVoorTsg(p, extra);
+    el.textContent = r.tekst;
+    el.classList.toggle('nodig-over', r.over);
 }
 
 // ---------- Totaalscore van de andere speler een beetje dimmen ----------
@@ -2781,8 +2792,7 @@ function updateCurrentScoreDisplay() {
     if(p1Played) { p1Played.textContent = fmtAvg(state.player1, liveInvoer(1)); kleurGemiddelde(p1Played, state.player1, liveInvoer(1)); }
     if(p1Highest) p1Highest.textContent = state.player1.highestSeries || 0;
     if(p1Target) p1Target.textContent = fmtTarget(state.player1.fixedTSG);
-    const p1Nodig = document.getElementById('p1NodigTsg');
-    if(p1Nodig) p1Nodig.textContent = nodigVoorTsg(state.player1, liveInvoer(1));
+    toonNodigVoorTsg(document.getElementById('p1NodigTsg'), state.player1, liveInvoer(1));
     
     // Speler 2 (rechts van de min-knop)
     const p2Played = document.getElementById('p2PlayedAvg');
@@ -2791,8 +2801,7 @@ function updateCurrentScoreDisplay() {
     if(p2Played) { p2Played.textContent = fmtAvg(state.player2, liveInvoer(2)); kleurGemiddelde(p2Played, state.player2, liveInvoer(2)); }
     if(p2Highest) p2Highest.textContent = state.player2.highestSeries || 0;
     if(p2Target) p2Target.textContent = fmtTarget(state.player2.fixedTSG);
-    const p2Nodig = document.getElementById('p2NodigTsg');
-    if(p2Nodig) p2Nodig.textContent = nodigVoorTsg(state.player2, liveInvoer(2));
+    toonNodigVoorTsg(document.getElementById('p2NodigTsg'), state.player2, liveInvoer(2));
 }
 
 // 🔥 Helper: stuurt emoji, pulse en kleur aan
