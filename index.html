@@ -918,6 +918,8 @@ body { background: #2c3e50; color: black; position: fixed; width: 100%; height: 
 #p1Highest, #p2Highest { border-color: #f1c40f !important; }
 /* Te spelen gemiddelde (Oranje/Rood - doel/target) */
 #p1TargetAvg, #p2TargetAvg { border-color: #e67e22 !important; }
+/* Nog te maken punten om op of boven je TSG te komen (Turkoois) */
+#p1NodigTsg, #p2NodigTsg { border-color: #1abc9c !important; }
 
 /* 🔍 SUBTIELE ACHTERGROND-EMOJI'S (Afgestemd op randkleur) */
 .stat-box::before {
@@ -933,6 +935,7 @@ body { background: #2c3e50; color: black; position: fixed; width: 100%; height: 
 #p1PlayedAvg::before, #p2PlayedAvg::before { content: "📈"; color: #3498db; }
 #p1Highest::before, #p2Highest::before { content: "⭐"; color: #f1c40f; }
 #p1TargetAvg::before, #p2TargetAvg::before { content: "🎯"; color: #e67e22; }
+#p1NodigTsg::before, #p2NodigTsg::before { content: "💎"; color: #1abc9c; }
 
 /* 📱 Responsive aanpassingen (behoud kleuren) */
 @media (max-width: 1100px) {
@@ -1239,8 +1242,10 @@ body { background: #2c3e50; color: black; position: fixed; width: 100%; height: 
         <div class="stat-box" id="p1PlayedAvg">0,00</div>
         <div class="stat-box" id="p1Highest">0</div>
         <div class="stat-box" id="p1TargetAvg">−</div>
+        <div class="stat-box" id="p1NodigTsg">−</div>
     </div>
         <div class="stat-group right-group">
+        <div class="stat-box" id="p2NodigTsg">−</div>
         <div class="stat-box" id="p2TargetAvg">−</div>
         <div class="stat-box" id="p2Highest">0</div>
         <div class="stat-box" id="p2PlayedAvg">0,00</div>
@@ -2249,6 +2254,18 @@ function kleurGemiddelde(el, p, extra) {
     el.classList.add(Math.round(gem * 100) >= Math.round(tsg * 100) ? 'gem-boven' : 'gem-onder');
 }
 
+// ---------- Nog te maken punten in de lopende beurt om op of boven je TSG te komen ----------
+// Zelfde afronding als de kleur van het gespeeld gemiddelde (2 decimalen): het blokje staat op 0 precies wanneer het gemiddelde groen wordt.
+function nodigVoorTsg(p, extra) {
+    const tsg = parseFloat(String(p.fixedTSG).replace(',', '.'));
+    if (isNaN(tsg) || tsg <= 0) { return '−'; }
+    const n = p.turns.length + 1;                       // de beurt die bezig is telt mee
+    const doel = Math.round(tsg * 100);
+    let totaal = Math.max(0, Math.floor(tsg * n) - 2);
+    while (Math.round(totaal / n * 100) < doel) { totaal++; }
+    return Math.max(0, totaal - p.score - extra);
+}
+
 // ---------- Totaalscore van de andere speler een beetje dimmen ----------
 function dimTotalen() {
     const a = document.getElementById('p1TotalCell');
@@ -2764,6 +2781,8 @@ function updateCurrentScoreDisplay() {
     if(p1Played) { p1Played.textContent = fmtAvg(state.player1, liveInvoer(1)); kleurGemiddelde(p1Played, state.player1, liveInvoer(1)); }
     if(p1Highest) p1Highest.textContent = state.player1.highestSeries || 0;
     if(p1Target) p1Target.textContent = fmtTarget(state.player1.fixedTSG);
+    const p1Nodig = document.getElementById('p1NodigTsg');
+    if(p1Nodig) p1Nodig.textContent = nodigVoorTsg(state.player1, liveInvoer(1));
     
     // Speler 2 (rechts van de min-knop)
     const p2Played = document.getElementById('p2PlayedAvg');
@@ -2772,6 +2791,8 @@ function updateCurrentScoreDisplay() {
     if(p2Played) { p2Played.textContent = fmtAvg(state.player2, liveInvoer(2)); kleurGemiddelde(p2Played, state.player2, liveInvoer(2)); }
     if(p2Highest) p2Highest.textContent = state.player2.highestSeries || 0;
     if(p2Target) p2Target.textContent = fmtTarget(state.player2.fixedTSG);
+    const p2Nodig = document.getElementById('p2NodigTsg');
+    if(p2Nodig) p2Nodig.textContent = nodigVoorTsg(state.player2, liveInvoer(2));
 }
 
 // 🔥 Helper: stuurt emoji, pulse en kleur aan
