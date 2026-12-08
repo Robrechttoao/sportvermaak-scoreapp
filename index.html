@@ -1290,7 +1290,7 @@ body { background: #2c3e50; color: black; position: fixed; width: 100%; height: 
 <div class="download-section" style="border-left-color: #3498db;">
 <h3 style="color: #3498db;">Verbinding met de planner</h3>
 <label for="plannerAdres" style="display: block; margin-bottom: 8px;">Adres van de planner:</label>
-<input type="text" id="plannerAdres" class="date-input" placeholder="https://bjcdeengel8647.pythonanywhere.com" style="text-align: left; margin-bottom: 15px;">
+<input type="text" id="plannerAdres" class="date-input" placeholder="https://jouwnaam.pythonanywhere.com" style="text-align: left; margin-bottom: 15px;">
 <label for="plannerSleutel" style="display: block; margin-bottom: 8px;">Sleutel:</label>
 <input type="password" id="plannerSleutel" class="date-input" placeholder="Plak hier de sleutel van de planner" style="text-align: left; margin-bottom: 15px;">
 <button class="download-btn" onclick="bewaarVerbinding()">Bewaar</button>
@@ -1557,7 +1557,7 @@ window.bewaarVerbinding = function() {
     const sleutel = sleutelVeld.value.trim();
 
     if (!/^https:\/\/[^\s\/]+$/.test(adres)) {
-        toonVerbindingStatus('Vul het adres in zoals https://bjcdeengel8647.pythonanywhere.com (zonder iets erachter).', '#e74c3c');
+        toonVerbindingStatus('Vul het adres in zoals https://jouwnaam.pythonanywhere.com (zonder iets erachter).', '#e74c3c');
         return;
     }
     if (!sleutel && !leesVerbinding().sleutel) {
