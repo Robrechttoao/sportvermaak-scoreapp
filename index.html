@@ -275,10 +275,11 @@ body { background: #2c3e50; color: black; position: fixed; width: 100%; height: 
 .turn-row:first-child { background: rgba(52, 152, 219, 0.2); font-weight: bold; }
 .no-matches { text-align: center; padding: 40px; color: #95a5a6; }
 .match-info { font-size: 0.85em; color: #bdc3c7; margin-top: 5px; }
-.ball-selection-container { background: #34495e; border-radius: 10px; padding: 30px; margin: 20px auto; max-width: 500px; text-align: center; }
+.ball-selection-container { background: #34495e; border-radius: 10px; padding: 30px; margin: 20px auto; max-width: 900px; text-align: center; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; }
+.ball-selection-container > .ball-selection-title, .ball-selection-container > .start-match-btn { grid-column: 1 / -1; }
 .ball-selection-title { font-size: 1.3em; margin-bottom: 25px; color: #ecf0f1; }
 .ball-option { display: block; margin: 15px 0; cursor: pointer; text-align: center; }
-.ball-circle { width: 130px; height: 130px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5em; font-weight: bold; margin: 0 auto 10px; border: 4px solid transparent; transition: all 0.3s; }
+.ball-circle { width: 260px; height: 260px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 3em; line-height: 1.1; overflow-wrap: anywhere; padding: 15px; box-sizing: border-box; font-weight: bold; margin: 0 auto 10px; border: 4px solid transparent; transition: all 0.3s; }
 .ball-circle.white { background: white; color: black; }
 .ball-circle.yellow { background: #f1c40f; color: black; }
 .ball-circle.selected { border: none !important; outline: none; box-shadow: 0 0 25px rgba(255,255,255,0.9), inset 0 -3px 10px rgba(0,0,0,0.1), inset 0 3px 15px rgba(255,255,255,0.7); transform: scale(1.05); position: relative; overflow: hidden; }
@@ -2906,8 +2907,8 @@ window.selectWhitePlayer = function(p) {
     state.selectedWhitePlayer=p; const b1=document.getElementById('whiteBall1'), b2=document.getElementById('whiteBall2');
     b1.classList.remove('selected','yellow'); b2.classList.remove('selected','yellow');
     if(p===1) { b1.classList.add('selected'); b2.classList.add('yellow'); } else { b1.classList.add('yellow'); b2.classList.add('selected'); }
-    document.getElementById('whiteBall1Text').innerHTML = (p===1 ? 'Speler wit' : 'Speler geel') + '<br><small>' + state.currentMatch.p1 + '</small>';
-    document.getElementById('whiteBall2Text').innerHTML = (p===2 ? 'Speler wit' : 'Speler geel') + '<br><small>' + state.currentMatch.p2 + '</small>';
+    document.getElementById('whiteBall1Text').textContent = state.currentMatch.p1;
+    document.getElementById('whiteBall2Text').textContent = state.currentMatch.p2;
     document.getElementById('startMatchBtn').disabled=false; document.getElementById('startMatchBtn').className='start-match-btn';
 }
 window.startMatch = function() {
