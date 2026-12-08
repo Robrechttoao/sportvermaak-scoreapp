@@ -2208,33 +2208,13 @@ document.addEventListener('keydown', function(e) {
     }
 });
 
-// Tab (de toets van "einde beurt") brengt je op het matchoverzicht terug naar het hoofdmenu.
-// De eerste 2 seconden wordt Tab genegeerd, zodat een dubbele klik bij het einde van de match niets doet.
+// Op het matchoverzicht brengt een gewone druk op Tab, PageUp of PageDown (of pijltje omhoog/omlaag) je terug naar het hoofdmenu.
+// De eerste 2 seconden worden die toetsen genegeerd, zodat een dubbele klik bij het einde van de match niets doet.
 let overzichtGetoondOp = 0;
 document.addEventListener('keydown', function(e) {
-    if (state.currentPage === 6 && e.key === 'Tab') {
+    if (state.currentPage === 6 && ['Tab', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown'].indexOf(e.key) !== -1) {
         e.preventDefault();
-        if (Date.now() - overzichtGetoondOp >= 2000) {
-            showPage(1);
-        }
-    }
-});
-
-let overzichtOmhoogStart = null;
-document.addEventListener('keydown', function(e) {
-    if (state.currentPage === 6 && (e.key === 'PageUp' || e.key === 'ArrowUp')) {
-        e.preventDefault();
-        if (overzichtOmhoogStart === null) {
-            overzichtOmhoogStart = Date.now();
-        }
-    }
-});
-document.addEventListener('keyup', function(e) {
-    if (state.currentPage === 6 && (e.key === 'PageUp' || e.key === 'ArrowUp')) {
-        e.preventDefault();
-        const duur = overzichtOmhoogStart === null ? 0 : Date.now() - overzichtOmhoogStart;
-        overzichtOmhoogStart = null;
-        if (duur >= 2000) {
+        if (!e.repeat && Date.now() - overzichtGetoondOp >= 2000) {
             showPage(1);
         }
     }
