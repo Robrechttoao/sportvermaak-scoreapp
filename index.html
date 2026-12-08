@@ -405,7 +405,8 @@ body { background: #2c3e50; color: black; position: fixed; width: 100%; height: 
     line-height: 1.2;
 }
 #headerName2 { color: #f1c40f !important; }
-.header-vs { font-size: 4rem; color: #bdc3c7; margin: 0 5px; }
+.header-vs { font-size: 4rem; color: #bdc3c7; margin: 0 5px; background: none; border: none; padding: 0 8px; cursor: pointer; line-height: 1; }
+#headerVsBtn:disabled { cursor: default; opacity: 1; }
 @media (max-width: 650px) {
     .header-target { font-size: 2.4rem; }
     .header-name { font-size: 1.5rem; }
@@ -1192,7 +1193,7 @@ body { background: #2c3e50; color: black; position: fixed; width: 100%; height: 
             <span class="header-target" id="headerTarget1">0</span>
             <span class="header-name" id="headerName1">Speler wit</span>
         </div>
-        <span class="header-vs">⚔️</span>
+        <button type="button" id="headerVsBtn" class="header-vs" title="Naar het hoofdmenu">⚔️</button>
         <div class="header-player-side right">
             <span class="header-name" id="headerName2">Speler geel</span>
             <span class="header-target" id="headerTarget2">0</span>
@@ -1351,37 +1352,18 @@ function updateHeaderTargets() {
     }
 }
 function updateHeaderButtons() {
+// De knop Hoofdmenu is weg: het zwaardenicoon in het midden brengt je naar het hoofdmenu.
+// Net als vroeger kan dat enkel voor de eerste beurt of na het einde van de match (zo verlaat niemand per ongeluk een lopende match).
 const leftBtn = document.getElementById('headerLeftBtn');
 const rightBtn = document.getElementById('headerRightBtn');
-if (!leftBtn || !rightBtn) return;
-if (state.matchEnded) {
-leftBtn.style.display = '';
-leftBtn.innerHTML = '🏠 Hoofdmenu';
-leftBtn.onclick = () => showPage(1);
-leftBtn.disabled = false;
-leftBtn.style.background = 'linear-gradient(135deg, #2ecc71, #27ae60)';
-rightBtn.disabled = true;
-rightBtn.style.display = 'none';
-return;
-}
+const vsBtn = document.getElementById('headerVsBtn');
+if (leftBtn) { leftBtn.style.display = 'none'; leftBtn.onclick = null; }
+if (rightBtn) { rightBtn.style.display = 'none'; rightBtn.onclick = null; rightBtn.disabled = true; }
+if (!vsBtn || !state.currentMatch) return;
 const hasTurns = (state.player1.turns.length > 0 || state.player2.turns.length > 0);
-const currentName = state.currentPlayer === 1 ? state.currentMatch.p1 : state.currentMatch.p2;
-// De knop "Einde beurt" is weg: einde beurt gaat met de toets Tab van de presenter
-leftBtn.style.display = 'none';
-leftBtn.onclick = null;
-if (!hasTurns) {
-rightBtn.innerHTML = '🏠 Hoofdmenu';
-rightBtn.onclick = () => showPage(1);
-rightBtn.disabled = false;
-rightBtn.style.background = '#3498db';
-rightBtn.style.opacity = '1';
-rightBtn.style.display = '';
-} else {
-// Ongedaan maken gaat met een lange druk omlaag (toets B). Geen knop meer, de plaats blijft vrij.
-rightBtn.onclick = null;
-rightBtn.disabled = true;
-rightBtn.style.display = 'none';
-}
+const mag = state.matchEnded || !hasTurns;
+vsBtn.disabled = !mag;
+vsBtn.onclick = mag ? () => showPage(1) : null;
 }
 
 
