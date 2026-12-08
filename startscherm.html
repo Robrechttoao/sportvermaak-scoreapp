@@ -7,7 +7,7 @@
 <style>
     * { box-sizing: border-box; font-family: Arial, sans-serif; }
     html, body { height: 100%; margin: 0; }
-    body { background: #2c3e50; color: white; position: relative; isolation: isolate; display: flex; flex-direction: column; padding: 3vmin 3vmin 37vmin; cursor: default; }
+    body { background: #2c3e50; color: white; position: relative; isolation: isolate; display: flex; flex-direction: column; padding: 3vmin; cursor: default; }
     /* De foto als achtergrond, gedimd en licht vervaagd (de foto is klein). Dimmen aanpassen: 0.35 = donkerder, 0.6 = lichter. */
     body::before { content: ""; position: fixed; inset: -2vmin; z-index: -1;
                    background: url("cafe-de-engel.png") center / cover no-repeat;
@@ -15,14 +15,14 @@
     header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 3vmin; margin-bottom: 3vmin; }
     h1 { margin: 0; grid-column: 2; text-align: center; font-size: clamp(32px, 8vmin, 96px); text-shadow: 0 2px 8px rgba(0,0,0,0.7); }
     #klok { grid-column: 3; justify-self: end; font-size: clamp(18px, 3.5vmin, 40px); color: #ecf0f1; }
-    #engeltjes { position: fixed; left: 3vmin; bottom: 3vmin; height: 32vmin; border-radius: 1.6vmin; box-shadow: 0 4px 14px rgba(0,0,0,0.6); opacity: 0.95; pointer-events: none; }
-    main { flex: 1; display: grid; gap: 2.5vmin; align-content: start; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    #engeltjes { position: fixed; right: 3vmin; bottom: 3vmin; height: 32vmin; border-radius: 1.6vmin; box-shadow: 0 4px 14px rgba(0,0,0,0.6); opacity: 0.95; pointer-events: none; }
+    main { flex: 1; display: grid; gap: 3vmin; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-content: center; }
     .tegel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5vmin;
-             min-height: 19vmin; border-radius: 3vmin; background-color: rgba(44, 62, 80, 0.82); color: white; text-decoration: none;
+             min-height: 28vmin; border-radius: 3vmin; background-color: rgba(44, 62, 80, 0.82); color: white; text-decoration: none;
              border: 0.6vmin solid transparent; text-align: center; padding: 2vmin; }
     .tegel.foto { justify-content: flex-end; background-size: cover; background-position: center; overflow: hidden; }
     .tegel.foto .naam, .tegel.foto .uitleg { text-shadow: 0 2px 8px rgba(0,0,0,0.9); color: white; }
-    .tegel .icoon { font-size: clamp(36px, 7.5vmin, 100px); line-height: 1; }
+    .tegel .icoon { font-size: clamp(48px, 11vmin, 130px); line-height: 1; }
     .tegel .naam { font-size: clamp(22px, 4.5vmin, 52px); font-weight: bold; }
     .tegel .uitleg { font-size: clamp(14px, 2.4vmin, 28px); color: #bdc3c7; }
     a.tegel:hover, a.tegel:focus { background-color: rgba(59, 89, 152, 0.92); border-color: #3498db; outline: none; }
