@@ -48,18 +48,37 @@
 // Adressen mogen volledig zijn (https://...) of relatief (index.html) .
 const TEGELS = [
     { naam: 'Biljart',      foto: 'biljart.webp', uitleg: '', url: 'index.html' },
-    { naam: 'Kaartavond',   icoon: '🃏', uitleg: '', url: 'https://kaart-meester-club.base44.app' },
+    { naam: 'Kaartavond',   icoon: '🃏', uitleg: '', plannerPad: '/kaarten/vandaag' },   // opent de kaartavond in de planner (adres: zie hieronder)
     { naam: 'Tapbiljart',   foto: 'tapbiljart.png', uitleg: 'Binnenkort', binnenkort: true },
     { naam: 'Darts',        icoon: '🎯', uitleg: 'Binnenkort', binnenkort: true }
 ];
 // ====================================================
 
+// Een tegel die naar de planner gaat. Het adres van de planner (https://naam.pythonanywhere.com) staat al opgeslagen als de
+// biljartapp ooit met de planner verbonden is; zo niet, dan vraagt de tegel er één keer naar.
+function plannerAdres() { return (localStorage.getItem('plannerAdres') || '').trim().replace(/\/+$/, ''); }
+function koppelPlanner(el, pad) {
+    el.href = '#';
+    el.addEventListener('click', function(e) {
+        e.preventDefault();
+        let adres = plannerAdres();
+        if (!/^https:\/\/[A-Za-z0-9.-]+$/.test(adres)) {
+            adres = (prompt('Adres van de planner (bv. https://jouwnaam.pythonanywhere.com):') || '').trim().replace(/\/+$/, '');
+            if (!/^https:\/\/[A-Za-z0-9.-]+$/.test(adres)) return;
+            localStorage.setItem('plannerAdres', adres);
+        }
+        // 'terug' laat de planner een knop "Startscherm" tonen die hier weer naartoe gaat
+        location.href = adres + pad + '?terug=' + encodeURIComponent(location.origin + location.pathname);
+    });
+}
+
 const doos = document.getElementById('tegels');
 TEGELS.forEach(function(t) {
-    const actief = !t.binnenkort && t.url;
+    const actief = !t.binnenkort && (t.url || t.plannerPad);
     const el = document.createElement(actief ? 'a' : 'div');
     el.className = 'tegel' + (actief ? '' : ' binnenkort');
-    if (actief) { el.href = t.url; } else { el.setAttribute('aria-disabled', 'true'); }
+    if (actief && t.plannerPad) { koppelPlanner(el, t.plannerPad); }
+    else if (actief) { el.href = t.url; } else { el.setAttribute('aria-disabled', 'true'); }
     el.setAttribute('aria-label', t.naam + (t.uitleg ? ' - ' + t.uitleg : ''));   // geen zichtbare naam: de foto of het icoon zegt genoeg
     el.innerHTML = '<div class="icoon"></div><div class="uitleg"></div>';
     if (t.foto) {
