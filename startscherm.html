@@ -19,6 +19,7 @@
     #engeltjes { left: 3vmin; }
     #engeltjes2 { right: 3vmin; transform: scaleX(-1); }
     main { flex: 1; display: grid; gap: 3vmin; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-content: center; }
+    .tegel.actief { cursor: pointer; }
     .tegel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5vmin;
              min-height: 28vmin; border-radius: 3vmin; background-color: rgba(44, 62, 80, 0.82); color: white; text-decoration: none;
              border: 0.6vmin solid transparent; text-align: center; padding: 2vmin; }
@@ -27,8 +28,8 @@
     .tegel .icoon { font-size: clamp(48px, 11vmin, 130px); line-height: 1; }
     .tegel .naam { font-size: clamp(22px, 4.5vmin, 52px); font-weight: bold; }
     .tegel .uitleg { font-size: clamp(12px, 1.9vmin, 22px); color: #bdc3c7; }
-    a.tegel:hover, body.toets a.tegel:focus { background-color: rgba(59, 89, 152, 0.92); border-color: #3498db; border-width: 1.4vmin; outline: none; }
-    a.tegel:focus { outline: none; }
+    div.tegel.actief:hover, body.toets div.tegel.actief:focus { background-color: rgba(59, 89, 152, 0.92); border-color: #3498db; border-width: 1.4vmin; outline: none; }
+    div.tegel.actief:focus { outline: none; }
     .tegel.binnenkort { opacity: 0.8; border: 0.6vmin dashed #95a5a6; background-color: rgba(44, 62, 80, 0.55); }
     footer { margin-top: 3vmin; color: #bdc3c7; font-size: clamp(12px, 2vmin, 22px); text-align: center; }
 </style>
@@ -59,9 +60,7 @@ const TEGELS = [
 // biljartapp ooit met de planner verbonden is; zo niet, dan vraagt de tegel er één keer naar.
 function plannerAdres() { return (localStorage.getItem('plannerAdres') || '').trim().replace(/\/+$/, ''); }
 function koppelPlanner(el, pad) {
-    el.href = '#';
-    el.addEventListener('click', function(e) {
-        e.preventDefault();
+    el.addEventListener('click', function() {
         let adres = plannerAdres();
         if (!/^https:\/\/[A-Za-z0-9.-]+$/.test(adres)) {
             adres = (prompt('Adres van de planner (bv. https://jouwnaam.pythonanywhere.com):') || '').trim().replace(/\/+$/, '');
@@ -76,10 +75,15 @@ function koppelPlanner(el, pad) {
 const doos = document.getElementById('tegels');
 TEGELS.forEach(function(t) {
     const actief = !t.binnenkort && (t.url || t.plannerPad);
-    const el = document.createElement(actief ? 'a' : 'div');
-    el.className = 'tegel' + (actief ? '' : ' binnenkort');
+    // Geen echte link (<a href>): dan toont de browser links onderaan het adres bij elke tegel.
+    const el = document.createElement('div');
+    el.className = 'tegel' + (actief ? ' actief' : ' binnenkort');
+    if (actief) {
+        el.tabIndex = 0; el.setAttribute('role', 'link');
+        el.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } });
+    }
     if (actief && t.plannerPad) { koppelPlanner(el, t.plannerPad); }
-    else if (actief) { el.href = t.url; } else { el.setAttribute('aria-disabled', 'true'); }
+    else if (actief) { el.addEventListener('click', function() { location.href = t.url; }); } else { el.setAttribute('aria-disabled', 'true'); }
     el.setAttribute('aria-label', t.naam + (t.uitleg ? ' - ' + t.uitleg : ''));   // geen zichtbare naam: de foto of het icoon zegt genoeg
     el.innerHTML = '<div class="icoon"></div><div class="uitleg"></div>';
     if (t.foto) {
@@ -97,7 +101,7 @@ TEGELS.forEach(function(t) {
 });
 
 // Toetsenbord (ook voor de presenter): pijltjes verplaatsen de keuze, Enter opent.
-const links = Array.from(doos.querySelectorAll('a.tegel'));
+const links = Array.from(doos.querySelectorAll('div.tegel.actief'));
 // De blauwe rand staat enkel op de tegel onder de muis, of (na een toets) op de gekozen tegel. Zo staat er nooit meer dan één gemarkeerd.
 if (links.length) { links[0].focus(); }
 links.forEach(function(l) { l.addEventListener('mouseenter', function() { l.focus(); }); });
